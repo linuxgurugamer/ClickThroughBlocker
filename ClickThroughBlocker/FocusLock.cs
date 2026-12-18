@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿#if !DUMMY
+using System.Collections.Generic;
 
 namespace ClickThroughFix
 {
@@ -47,3 +48,4 @@ namespace ClickThroughFix
     }
 
 }
+#endif
