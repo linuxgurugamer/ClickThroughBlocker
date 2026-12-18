@@ -93,6 +93,8 @@ namespace ClickThroughFix
         static internal void ClearInputLocksToggle()
         {
             InputLockManager.ClearControlLocks();
+            // Keep CTB's bookkeeping in step with the cleared locks.
+            ClickThruBlocker.ResetAllLocks();
             ScreenMessages.PostScreenMessage("All Input Locks Cleared", 5);
         }
 

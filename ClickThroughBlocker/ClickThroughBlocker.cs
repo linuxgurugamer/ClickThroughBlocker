@@ -58,6 +58,14 @@ namespace ClickThroughFix
             internal static int activeBlockerCnt = 0;
             internal static List<Part> selectedParts = null;
 
+            // Never let the counter go below zero: CBTMonitor.Update only runs its
+            // editor workaround while it is > 0.
+            internal static void DecrementBlockerCnt()
+            {
+                if (activeBlockerCnt > 0)
+                    activeBlockerCnt--;
+            }
+
             //Lifted this more or less directly from the Kerbal Engineer source. Thanks cybutek!
             internal void PreventEditorClickthrough(Rect r)
             {
@@ -94,7 +102,7 @@ namespace ClickThroughFix
                             {
                                 FocusLock.FreeLock(lockName, 3);
                                 weLockedEditorInputs = false;
-                                activeBlockerCnt--;
+                                DecrementBlockerCnt();
                             }
                         }
 
@@ -123,7 +131,7 @@ namespace ClickThroughFix
                     FocusLock.FreeLock(lockName, 5);
 
                     weLockedEditorInputs = false;
-                    activeBlockerCnt--;
+                    DecrementBlockerCnt();
                 }
 #endif
             }
@@ -211,7 +219,7 @@ namespace ClickThroughFix
                 {
                     //EditorLogic.fetch.Unlock(lockName);
                     weLockedEditorInputs = false;
-                    activeBlockerCnt--;
+                    DecrementBlockerCnt();
                 }
                 if (weLockedFlightInputs)
                 {
@@ -222,6 +230,37 @@ namespace ClickThroughFix
             }
         }
 #endif
+        // Removes every lock CTB holds for its windows and resets the bookkeeping.
+        // Called on a scene change and when the focus mode changes, so no window keeps
+        // weLockedEditorInputs/weLockedFlightInputs set while its lock is gone (which made
+        // activeBlockerCnt go negative).
+        internal static void ResetAllLocks()
+        {
+#if !DUMMY
+            foreach (CTBWin w in winList.Values)
+            {
+                if (w.lockName != null && (w.weLockedEditorInputs || w.weLockedFlightInputs))
+                {
+                    if (EditorLogic.fetch != null)
+                        EditorLogic.fetch.Unlock(w.lockName);
+                    InputLockManager.RemoveControlLock(w.lockName);
+                }
+                w.weLockedEditorInputs = false;
+                w.weLockedFlightInputs = false;
+            }
+            FocusLock.focusLockDict.Clear();
+            CTBWin.activeBlockerCnt = 0;
+#endif
+        }
+
+        // The lock name is derived from the window id, not from the title: two windows
+        // with the same title (or GUIContent titles) would otherwise share one lock, and
+        // one window would free the lock the other one just set.
+        internal static string LockNameFor(int id)
+        {
+            return "ClickThroughBlocker_" + id;
+        }
+
         // This is outside the UpdateList method for runtime optimization
         static CTBWin win = null;
         private static Rect UpdateList(int id, Rect rect, string text)
@@ -230,7 +269,7 @@ namespace ClickThroughFix
             win = null;
             if (!winList.TryGetValue(id, out win))
             {
-                win = new CTBWin(id, rect, text, text);
+                win = new CTBWin(id, rect, text, LockNameFor(id));
                 winList.Add(id, win);
             }
 
@@ -328,7 +367,7 @@ namespace ClickThroughFix
         {
             r = GUI.Window(id, clientRect, func, title, style);
 
-            return UpdateList(id, r, title.ToString());
+            return UpdateList(id, r, title != null ? title.text : id.ToString());
         }
 
         public static Rect GUILayoutWindow(int id, Rect screenRect, UnityEngine.GUI.WindowFunction func, Texture image, GUIStyle style, params GUILayoutOption[] options)

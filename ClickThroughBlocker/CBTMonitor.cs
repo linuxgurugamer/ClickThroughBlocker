@@ -39,7 +39,7 @@ namespace ClickThroughFix
 
         void onGameSceneLoadRequested(GameScenes gs)
         {
-            ClickThruBlocker.CTBWin.activeBlockerCnt = 0;
+            ClickThruBlocker.ResetAllLocks();
             partEAPSDict.Clear();
         }
 

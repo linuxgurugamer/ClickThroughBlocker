@@ -37,7 +37,7 @@ namespace ClickThroughFix
                         {
                             EditorLogic.fetch.Unlock(win.lockName);
                             win.weLockedEditorInputs = false;
-                            ClickThruBlocker.CTBWin.activeBlockerCnt--;
+                            ClickThruBlocker.CTBWin.DecrementBlockerCnt();
                         }
                         if (win.weLockedFlightInputs && win.lockName != null)
                         {
