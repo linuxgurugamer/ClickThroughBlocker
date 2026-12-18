@@ -91,7 +91,7 @@ namespace ClickThroughFix
                                 FocusLock.SetLock(lockName, win, 2);
                                 weLockedEditorInputs = true;
                                 activeBlockerCnt++;
-                                selectedParts = EditorActionGroups.Instance.GetSelectedParts();
+                                selectedParts = EditorActionGroups.Instance != null ? EditorActionGroups.Instance.GetSelectedParts() : null;
                             }
                             //lastLockCycle = OnGUILoopCount.GetOnGUICnt();
                             return;
@@ -119,7 +119,7 @@ namespace ClickThroughFix
                             FocusLock.SetLock(lockName, win, 4);
                             weLockedEditorInputs = true;
                             activeBlockerCnt++;
-                            selectedParts = EditorActionGroups.Instance.GetSelectedParts();
+                            selectedParts = EditorActionGroups.Instance != null ? EditorActionGroups.Instance.GetSelectedParts() : null;
                         }
                         lastLockCycle = OnGUILoopCount.GetOnGUICnt();
                         return;
@@ -210,7 +210,7 @@ namespace ClickThroughFix
                 winList.Remove(id);
                 if (lockName != null)
                 {
-                    if (HighLogic.LoadedSceneIsEditor)
+                    if (HighLogic.LoadedSceneIsEditor && EditorLogic.fetch != null)
                         EditorLogic.fetch.Unlock(lockName);
                     else
                         InputLockManager.RemoveControlLock(lockName);

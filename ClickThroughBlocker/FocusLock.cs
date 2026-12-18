@@ -20,7 +20,8 @@ namespace ClickThroughFix
         internal static void SetLock(string lockName, ClickThruBlocker.CTBWin win, int i)
         {
             FocusLock focusLock;
-            if (HighLogic.LoadedSceneIsEditor)
+            // EditorLogic.fetch can be null for a few frames around a scene change.
+            if (HighLogic.LoadedSceneIsEditor && EditorLogic.fetch != null)
                 EditorLogic.fetch.Lock(true, true, true, lockName);
             else
                 InputLockManager.SetControlLock(ControlTypes.ALLBUTCAMERAS, lockName);
@@ -38,10 +39,10 @@ namespace ClickThroughFix
         {
             focusLockDict.Remove(lockName);
             // flight
-            if (!HighLogic.LoadedSceneIsEditor)
-                InputLockManager.RemoveControlLock(lockName);
-            else
+            if (HighLogic.LoadedSceneIsEditor && EditorLogic.fetch != null)
                 EditorLogic.fetch.Unlock(lockName);
+            else
+                InputLockManager.RemoveControlLock(lockName);
         }
     }
 
