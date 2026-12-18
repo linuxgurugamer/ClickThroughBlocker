@@ -24,6 +24,7 @@ namespace ClickThroughFix
         private static bool _patched;
         private bool _flightLocked;
         private bool _editorLocked;
+        private bool _focused;
 
         internal void Awake()
         {
@@ -54,8 +55,20 @@ namespace ClickThroughFix
                     HighLogic.CurrentGame.Parameters.CustomParams<CTB>().universalClickBlocking;
 
             bool over = ClearInputLocks.universalClickBlocking && IMGUIWindowTracker.MouseOverAnyWindow();
+
+            // The flight lock (ALLBUTCAMERAS) also blocks the keyboard. In Focus-Follows-Click
+            // it follows the same rule as CTB's own windows: set after a click inside a window,
+            // released after a click outside all windows (or when no window is left).
+            // The editor lock stays hover-based: it is what stops a click on a window from
+            // also picking up a part.
+            if (!ClearInputLocks.universalClickBlocking || !ClearInputLocks.focusFollowsclick || !IMGUIWindowTracker.HasWindows())
+                _focused = false;
+            else if (Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1))
+                _focused = over;
+            bool flightBlock = ClearInputLocks.focusFollowsclick ? _focused : over;
+
             bool wantEditor = over && HighLogic.LoadedSceneIsEditor && EditorLogic.fetch != null;
-            bool wantFlight = over && (HighLogic.LoadedSceneIsFlight || HighLogic.LoadedSceneHasPlanetarium);
+            bool wantFlight = flightBlock && (HighLogic.LoadedSceneIsFlight || HighLogic.LoadedSceneHasPlanetarium);
 
             if (wantEditor != _editorLocked)
             {
@@ -117,6 +130,12 @@ namespace ClickThroughFix
             return false;
         }
 
+        public static bool HasWindows()
+        {
+            EnsureFrame();
+            return _curRects.Count > 0 || _lastRects.Count > 0;
+        }
+
         private static void EnsureFrame()
         {
             int frame = Time.frameCount;
@@ -141,7 +160,7 @@ namespace ClickThroughFix
         {
             foreach (var t in new[] { typeof(GUI), typeof(GUILayout) })
                 foreach (var m in t.GetMethods(BindingFlags.Public | BindingFlags.Static))
-                    if (m.Name == "Window") yield return m;
+                    if (m.Name == "Window" || m.Name == "ModalWindow") yield return m;
         }
 
         [HarmonyPostfix]
