@@ -48,6 +48,11 @@ namespace ClickThroughFix
             static Vector2 mousePos = new Vector2();
             public static bool MouseIsOverWindow(Rect rect)
             {
+                // During mouse look (double right-click) KSP locks the invisible cursor to the
+                // centre of the screen, so it isn't really over the window there. Locking the
+                // editor camera at that moment also stops KSP from ever leaving mouse look.
+                if (CameraMouseLook.MouseLocked)
+                    return false;
                 mousePos.x = Input.mousePosition.x;
                 mousePos.y = Screen.height - Input.mousePosition.y;
                 return rect.Contains(mousePos);

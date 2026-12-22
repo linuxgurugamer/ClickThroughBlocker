@@ -120,6 +120,8 @@ namespace ClickThroughFix
         public static bool MouseOverAnyWindow()
         {
             if (!ClearInputLocks.universalClickBlocking) return false;
+            // See CTBWin.MouseIsOverWindow: the cursor position means nothing in mouse look.
+            if (CameraMouseLook.MouseLocked) return false;
             EnsureFrame();
             Vector2 mp = Input.mousePosition;
             mp.y = Screen.height - mp.y;
