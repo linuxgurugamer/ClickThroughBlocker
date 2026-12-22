@@ -273,6 +273,8 @@ namespace ClickThroughFix
         private static Rect UpdateList(int id, Rect rect, string text)
         {
 #if !DUMMY
+            // For the mouse wheel, which is blocked over every CTB window.
+            IMGUIWindowTracker.RecordScreenSpace(rect, true);
             win = null;
             if (!winList.TryGetValue(id, out win))
             {

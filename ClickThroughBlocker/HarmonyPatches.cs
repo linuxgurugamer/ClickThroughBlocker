@@ -103,9 +103,12 @@ namespace ClickThroughFix
         // directly. By transforming through the matrix in effect at return time, the
         // stored rect is always in screen-space and Contains(Input.mousePosition) works
         // for both kinds of mods.
-        public static void RecordScreenSpace(Rect r)
+        //
+        // With universal blocking off only CTB's own windows are recorded (ctbWindow), which
+        // is enough for the mouse wheel.
+        public static void RecordScreenSpace(Rect r, bool ctbWindow = false)
         {
-            if (!ClearInputLocks.universalClickBlocking) return;
+            if (!ctbWindow && !ClearInputLocks.universalClickBlocking) return;
             var m = GUI.matrix;
             Vector3 tl = m.MultiplyPoint3x4(new Vector3(r.xMin, r.yMin, 0f));
             Vector3 br = m.MultiplyPoint3x4(new Vector3(r.xMax, r.yMax, 0f));
@@ -119,7 +122,12 @@ namespace ClickThroughFix
 
         public static bool MouseOverAnyWindow()
         {
-            if (!ClearInputLocks.universalClickBlocking) return false;
+            return ClearInputLocks.universalClickBlocking && MouseOverRecordedWindow();
+        }
+
+        // Any window with universal blocking on, else only the windows drawn through CTB.
+        public static bool MouseOverRecordedWindow()
+        {
             // See CTBWin.MouseIsOverWindow: the cursor position means nothing in mouse look.
             if (CameraMouseLook.MouseLocked) return false;
             EnsureFrame();
@@ -167,6 +175,23 @@ namespace ClickThroughFix
 
         [HarmonyPostfix]
         internal static void Postfix(Rect __result) => IMGUIWindowTracker.RecordScreenSpace(__result);
+    }
+
+    // Every KSP camera reads the mouse wheel through GameSettings.AXIS_MOUSEWHEEL, and the
+    // flight, map and Space Center cameras do so without a lock CTB sets. Report no movement
+    // while the cursor is over a window, so scrolling in a window doesn't zoom the camera.
+    // IMGUI scroll views get the wheel through Event.current and are not affected.
+    [HarmonyPatch(typeof(AxisBinding), "GetAxis")]
+    internal class CTB_AxisBinding_GetAxis
+    {
+        [HarmonyPrefix]
+        internal static bool Prefix(AxisBinding __instance, ref float __result)
+        {
+            if (!ReferenceEquals(__instance, GameSettings.AXIS_MOUSEWHEEL) || !IMGUIWindowTracker.MouseOverRecordedWindow())
+                return true;
+            __result = 0f;
+            return false;
+        }
     }
 
     // Suppress a uGUI raycaster's hits when the cursor is over a tracked IMGUI mod
