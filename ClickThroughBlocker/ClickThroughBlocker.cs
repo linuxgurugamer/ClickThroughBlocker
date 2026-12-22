@@ -268,6 +268,35 @@ namespace ClickThroughFix
         internal const string LOCK_PREFIX = "ClickThroughBlocker_";
         internal const string UNIVERSAL_LOCK_ID = "CTB_universal_IMGUI";
 
+        // Public API for other mods.
+
+        /// <summary>
+        /// True when a window gets the focus by clicking on it (Focus-Follows-Click).
+        /// </summary>
+        public static bool FocusFollowsClick { get { return ClearInputLocks.focusFollowsclick; } }
+
+        /// <summary>
+        /// True when a window gets the focus by moving the mouse over it (Focus-Follows-Mouse).
+        /// </summary>
+        public static bool FocusFollowsMouse { get { return !ClearInputLocks.focusFollowsclick; } }
+
+        /// <summary>
+        /// True while CTB holds the input lock for the window with this id, in the active focus mode.
+        /// Only for windows drawn through ClickThruBlocker, in the editor, flight, map view,
+        /// Space Center and tracking station.
+        /// Where two windows overlap, both can have the focus at the same time.
+        /// </summary>
+        /// <param name="id">The id passed to GUIWindow, GUILayoutWindow or GUIModalWindow</param>
+        public static bool IsWindowFocused(int id)
+        {
+#if DUMMY
+            return false;
+#else
+            CTBWin w;
+            return winList.TryGetValue(id, out w) && (w.weLockedEditorInputs || w.weLockedFlightInputs);
+#endif
+        }
+
         // This is outside the UpdateList method for runtime optimization
         static CTBWin win = null;
         private static Rect UpdateList(int id, Rect rect, string text)
