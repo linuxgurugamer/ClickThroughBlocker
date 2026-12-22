@@ -20,7 +20,7 @@ namespace ClickThroughFix
     internal class CTBHarmonyLoader : MonoBehaviour
     {
         private const string HarmonyId = "ClickThroughFix.CTB";
-        private const string UniversalLockId = "CTB_universal_IMGUI";
+        private const string UniversalLockId = ClickThruBlocker.UNIVERSAL_LOCK_ID;
         private static bool _patched;
         private bool _flightLocked;
         private bool _editorLocked;

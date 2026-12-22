@@ -263,8 +263,10 @@ namespace ClickThroughFix
         // one window would free the lock the other one just set.
         internal static string LockNameFor(int id)
         {
-            return "ClickThroughBlocker_" + id;
+            return LOCK_PREFIX + id;
         }
+        internal const string LOCK_PREFIX = "ClickThroughBlocker_";
+        internal const string UNIVERSAL_LOCK_ID = "CTB_universal_IMGUI";
 
         // This is outside the UpdateList method for runtime optimization
         static CTBWin win = null;

@@ -61,6 +61,7 @@
     <Compile Include="GlobalFlagStorage.cs" />
     <Compile Include="HarmonyPatches.cs" />
     <Compile Include="InstallChecker.cs" />
+    <Compile Include="JoystickPassthrough.cs" />
     <Compile Include="Log.cs" />
     <Compile Include="OneTimePopup.cs" />
     <Compile Include="OnGUILoopCount.cs" />
