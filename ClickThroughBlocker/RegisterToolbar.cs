@@ -27,27 +27,27 @@ namespace ClickThroughFix
         void OnGameNewStart()
         {
             bool b = false;
-            if (OneTimePopup.GetGlobalDefault(ref b))
+            if (OneTimePopup.GetGlobalDefault(HighLogic.CurrentGame, ref b))
             {
                 HighLogic.CurrentGame.Parameters.CustomParams<CTB>().focusFollowsclick = b;
                 HighLogic.CurrentGame.Parameters.CustomParams<CTB>().showPopup = false;
                 OneTimePopup.CreatePopUpFlagFile();
             }
             bool u = false;
-            if (OneTimePopup.GetGlobalDefaultUniversal(ref u))
+            if (OneTimePopup.GetGlobalDefaultUniversal(HighLogic.CurrentGame, ref u))
                 HighLogic.CurrentGame.Parameters.CustomParams<CTB>().universalClickBlocking = u;
         }
         void OnGameStateCreated(Game g)
         {
             bool b = false;
-            if (OneTimePopup.GetGlobalDefault(ref b))
+            if (OneTimePopup.GetGlobalDefault(g, ref b))
             {
                 g.Parameters.CustomParams<CTB>().focusFollowsclick = b;
                 g.Parameters.CustomParams<CTB>().showPopup = false;
                 OneTimePopup.CreatePopUpFlagFile();
             }
             bool u = false;
-            if (OneTimePopup.GetGlobalDefaultUniversal(ref u))
+            if (OneTimePopup.GetGlobalDefaultUniversal(g, ref u))
                 g.Parameters.CustomParams<CTB>().universalClickBlocking = u;
         }
     }

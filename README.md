@@ -113,6 +113,9 @@ Rect GUIWindow(int id, Rect clientRect, WindowFunction func, GUIContent title, G
 Additional functions
 
 bool MouseIsOverWindow(Rect rect)   Returns true if the mouse is over the specified rectangle
+bool FocusFollowsClick               True in Focus-Follows-Click mode (read-only property)
+bool FocusFollowsMouse               True in Focus-Follows-Mouse mode (read-only property)
+bool IsWindowFocused(int id)         Returns true while CTB holds the input lock for the window with this id. Where two windows overlap, both can have the focus
  
 Download
 

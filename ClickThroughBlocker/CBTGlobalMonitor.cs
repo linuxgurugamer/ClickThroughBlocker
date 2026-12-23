@@ -24,8 +24,11 @@ namespace ClickThroughFix
 
 
 
+        // Counts frames. A window that wasn't drawn for a few frames is treated as closed.
+        // This used to run in FixedUpdate, which stops while the game is paused
+        // (timeScale 0) and runs several times per frame at a low frame rate.
         static internal long globalTimeTics = 0;
-        void FixedUpdate()
+        void Update()
         {
             globalTimeTics++;
 

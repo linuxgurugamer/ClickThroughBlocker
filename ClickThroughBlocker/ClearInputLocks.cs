@@ -71,6 +71,14 @@ namespace ClickThroughFix
                     MODNAME2
                 );
             }
+            // The button starts in its default state; show the mode that is actually active.
+            SyncFocusSetting();
+            UpdateToggleIcon();
+        }
+
+        void Update()
+        {
+            SyncFocusSetting();
         }
 
         void OnDestroy()
@@ -80,19 +88,61 @@ namespace ClickThroughFix
                 toolbarControl.OnDestroy();
                 Destroy(toolbarControl);
             }
+            if (clickThroughToggleControl != null)
+            {
+                clickThroughToggleControl.OnDestroy();
+                Destroy(clickThroughToggleControl);
+            }
         }
 
-        static internal void ToggleFocusSetting()
+        // The per-save setting is the single source of truth. Apply a change made in the
+        // stock settings window right away instead of only on the next visit to the KSC.
+        static void SyncFocusSetting()
         {
-            focusFollowsclick = !focusFollowsclick;
+            if (HighLogic.CurrentGame == null)
+                return;
+            bool wanted = HighLogic.CurrentGame.Parameters.CustomParams<CTB>().focusFollowsclick;
+            if (wanted != focusFollowsclick)
+                SetFocusMode(wanted);
+        }
+
+        static void SetFocusMode(bool ffc)
+        {
+            focusFollowsclick = ffc;
+            // Locks taken under the old mode would otherwise never be released.
+            ClickThruBlocker.ResetAllLocks();
+            UpdateToggleIcon();
+        }
+
+        static void UpdateToggleIcon()
+        {
+            if (clickThroughToggleControl == null)
+                return;
             if (focusFollowsclick)
                 clickThroughToggleControl.SetTexture(FFC_38, FFC_24);
             else
                 clickThroughToggleControl.SetTexture(FFM_38, FFM_24);
         }
+
+        static internal void ToggleFocusSetting()
+        {
+            bool ffc = !focusFollowsclick;
+            // Store the choice in the save, so it survives a scene change and shows up
+            // in the settings window.
+            if (HighLogic.CurrentGame != null)
+            {
+                CTB settings = HighLogic.CurrentGame.Parameters.CustomParams<CTB>();
+                settings.focusFollowsclick = ffc;
+                if (settings.global)
+                    OneTimePopup.SaveGlobalDefault(ffc, settings.universalClickBlocking);
+            }
+            SetFocusMode(ffc);
+        }
         static internal void ClearInputLocksToggle()
         {
             InputLockManager.ClearControlLocks();
+            // Keep CTB's bookkeeping in step with the cleared locks.
+            ClickThruBlocker.ResetAllLocks();
             ScreenMessages.PostScreenMessage("All Input Locks Cleared", 5);
         }
 
@@ -102,8 +152,17 @@ namespace ClickThroughFix
             //ClickThroughFix.Log.Info("CallModeWindow, modeWindow: " + (modeWindow != null));
             if (modeWindow == null)
             {
-                HighLogic.CurrentGame.Parameters.CustomParams<CTB>().showPopup = true;
-                modeWindow = gameObject.AddComponent<OneTimePopup>();
+                // Open the window without touching showPopup, so Cancel doesn't make the
+                // one-time popup come back at every visit to the KSC.
+                OneTimePopup.forceShow = true;
+                try
+                {
+                    modeWindow = gameObject.AddComponent<OneTimePopup>();
+                }
+                finally
+                {
+                    OneTimePopup.forceShow = false;
+                }
             }
             else
             {

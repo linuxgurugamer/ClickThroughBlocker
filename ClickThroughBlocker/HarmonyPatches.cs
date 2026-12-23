@@ -20,10 +20,11 @@ namespace ClickThroughFix
     internal class CTBHarmonyLoader : MonoBehaviour
     {
         private const string HarmonyId = "ClickThroughFix.CTB";
-        private const string UniversalLockId = "CTB_universal_IMGUI";
+        private const string UniversalLockId = ClickThruBlocker.UNIVERSAL_LOCK_ID;
         private static bool _patched;
         private bool _flightLocked;
         private bool _editorLocked;
+        private bool _focused;
 
         internal void Awake()
         {
@@ -54,8 +55,20 @@ namespace ClickThroughFix
                     HighLogic.CurrentGame.Parameters.CustomParams<CTB>().universalClickBlocking;
 
             bool over = ClearInputLocks.universalClickBlocking && IMGUIWindowTracker.MouseOverAnyWindow();
+
+            // The flight lock (ALLBUTCAMERAS) also blocks the keyboard. In Focus-Follows-Click
+            // it follows the same rule as CTB's own windows: set after a click inside a window,
+            // released after a click outside all windows (or when no window is left).
+            // The editor lock stays hover-based: it is what stops a click on a window from
+            // also picking up a part.
+            if (!ClearInputLocks.universalClickBlocking || !ClearInputLocks.focusFollowsclick || !IMGUIWindowTracker.HasWindows())
+                _focused = false;
+            else if (Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1))
+                _focused = over;
+            bool flightBlock = ClearInputLocks.focusFollowsclick ? _focused : over;
+
             bool wantEditor = over && HighLogic.LoadedSceneIsEditor && EditorLogic.fetch != null;
-            bool wantFlight = over && (HighLogic.LoadedSceneIsFlight || HighLogic.LoadedSceneHasPlanetarium);
+            bool wantFlight = flightBlock && (HighLogic.LoadedSceneIsFlight || HighLogic.LoadedSceneHasPlanetarium);
 
             if (wantEditor != _editorLocked)
             {
@@ -90,9 +103,12 @@ namespace ClickThroughFix
         // directly. By transforming through the matrix in effect at return time, the
         // stored rect is always in screen-space and Contains(Input.mousePosition) works
         // for both kinds of mods.
-        public static void RecordScreenSpace(Rect r)
+        //
+        // With universal blocking off only CTB's own windows are recorded (ctbWindow), which
+        // is enough for the mouse wheel.
+        public static void RecordScreenSpace(Rect r, bool ctbWindow = false)
         {
-            if (!ClearInputLocks.universalClickBlocking) return;
+            if (!ctbWindow && !ClearInputLocks.universalClickBlocking) return;
             var m = GUI.matrix;
             Vector3 tl = m.MultiplyPoint3x4(new Vector3(r.xMin, r.yMin, 0f));
             Vector3 br = m.MultiplyPoint3x4(new Vector3(r.xMax, r.yMax, 0f));
@@ -106,7 +122,14 @@ namespace ClickThroughFix
 
         public static bool MouseOverAnyWindow()
         {
-            if (!ClearInputLocks.universalClickBlocking) return false;
+            return ClearInputLocks.universalClickBlocking && MouseOverRecordedWindow();
+        }
+
+        // Any window with universal blocking on, else only the windows drawn through CTB.
+        public static bool MouseOverRecordedWindow()
+        {
+            // See CTBWin.MouseIsOverWindow: the cursor position means nothing in mouse look.
+            if (CameraMouseLook.MouseLocked) return false;
             EnsureFrame();
             Vector2 mp = Input.mousePosition;
             mp.y = Screen.height - mp.y;
@@ -115,6 +138,12 @@ namespace ClickThroughFix
             for (int i = 0; i < _lastRects.Count; i++)
                 if (_lastRects[i].Contains(mp)) return true;
             return false;
+        }
+
+        public static bool HasWindows()
+        {
+            EnsureFrame();
+            return _curRects.Count > 0 || _lastRects.Count > 0;
         }
 
         private static void EnsureFrame()
@@ -141,11 +170,28 @@ namespace ClickThroughFix
         {
             foreach (var t in new[] { typeof(GUI), typeof(GUILayout) })
                 foreach (var m in t.GetMethods(BindingFlags.Public | BindingFlags.Static))
-                    if (m.Name == "Window") yield return m;
+                    if (m.Name == "Window" || m.Name == "ModalWindow") yield return m;
         }
 
         [HarmonyPostfix]
         internal static void Postfix(Rect __result) => IMGUIWindowTracker.RecordScreenSpace(__result);
+    }
+
+    // Every KSP camera reads the mouse wheel through GameSettings.AXIS_MOUSEWHEEL, and the
+    // flight, map and Space Center cameras do so without a lock CTB sets. Report no movement
+    // while the cursor is over a window, so scrolling in a window doesn't zoom the camera.
+    // IMGUI scroll views get the wheel through Event.current and are not affected.
+    [HarmonyPatch(typeof(AxisBinding), "GetAxis")]
+    internal class CTB_AxisBinding_GetAxis
+    {
+        [HarmonyPrefix]
+        internal static bool Prefix(AxisBinding __instance, ref float __result)
+        {
+            if (!ReferenceEquals(__instance, GameSettings.AXIS_MOUSEWHEEL) || !IMGUIWindowTracker.MouseOverRecordedWindow())
+                return true;
+            __result = 0f;
+            return false;
+        }
     }
 
     // Suppress a uGUI raycaster's hits when the cursor is over a tracked IMGUI mod

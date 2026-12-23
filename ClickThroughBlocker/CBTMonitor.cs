@@ -39,7 +39,7 @@ namespace ClickThroughFix
 
         void onGameSceneLoadRequested(GameScenes gs)
         {
-            ClickThruBlocker.CTBWin.activeBlockerCnt = 0;
+            ClickThruBlocker.ResetAllLocks();
             partEAPSDict.Clear();
         }
 
@@ -53,6 +53,21 @@ namespace ClickThroughFix
                 }
             }
         }
+        // Looks up the cached selector; a part that was never scanned is added on the fly
+        // instead of throwing KeyNotFoundException every frame.
+        static EditorActionPartSelector GetSelector(Part p)
+        {
+            if (p == null)
+                return null;
+            PartEAPS entry;
+            if (!partEAPSDict.TryGetValue(p.persistentId, out entry) || entry.p != p)
+            {
+                entry = new PartEAPS(p);
+                partEAPSDict[p.persistentId] = entry;
+            }
+            return entry.eaps;
+        }
+
         void _onEditorShipModified(ShipConstruct sc)
         {
             if (sc != null && sc.parts != null)
@@ -83,27 +98,31 @@ namespace ClickThroughFix
                 //Log.Info("Setting Mouse.HoveredPart to null & deselecting all parts");
                 Mouse.HoveredPart = null;
 
-                if (EditorLogic.fetch == null)
+                if (EditorLogic.fetch == null || EditorLogic.fetch.ship == null)
                 {
                     return;
                 }
-                for (int i = EditorLogic.fetch.ship.Parts.Count - 1; i >= 0; i--)
+                List<Part> shipParts = EditorLogic.fetch.ship.Parts;
+                for (int i = shipParts.Count - 1; i >= 0; i--)
                 {
-                    EditorActionPartSelector selector = partEAPSDict[EditorLogic.fetch.ship.Parts[i].persistentId].eaps; // EditorLogic.fetch.ship.Parts[i].GetComponent<EditorActionPartSelector>();
+                    EditorActionPartSelector selector = GetSelector(shipParts[i]);
                     if (selector != null)
                         selector.Deselect();
                 }
 
+                List<Part> selectedParts = ClickThruBlocker.CTBWin.selectedParts;
                 if (EditorActionGroups.Instance != null)
                 {
                     if (EditorActionGroups.Instance.HasSelectedParts())
                         EditorActionGroups.Instance.ClearSelection(true);
-                   for (int i = ClickThruBlocker.CTBWin.selectedParts.Count - 1; i >= 0; i--)
-                    //for (int i = 0; i < ClickThruBlocker.CTBWin.selectedParts.Count; i++)
+                    if (selectedParts != null)
                     {
-                        EditorActionPartSelector selector = partEAPSDict[ClickThruBlocker.CTBWin.selectedParts[i].persistentId].eaps; //                                 ClickThruBlocker.CTBWin.selectedParts[i].GetComponent<EditorActionPartSelector>();
-                        if (selector != null)
-                            EditorActionGroups.Instance.AddToSelection(selector);
+                        for (int i = selectedParts.Count - 1; i >= 0; i--)
+                        {
+                            EditorActionPartSelector selector = GetSelector(selectedParts[i]);
+                            if (selector != null)
+                                EditorActionGroups.Instance.AddToSelection(selector);
+                        }
                     }
                 }
             }

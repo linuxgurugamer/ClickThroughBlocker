@@ -23,6 +23,13 @@ namespace ClickThroughFix
 
         string cancelStr = "Cancel (window will open next startup)";
         Game curGame;
+
+        // Set by ClearInputLocks while it adds the mode window (right-click on the toolbar
+        // button), so the window opens without changing the save's showPopup setting.
+        internal static bool forceShow = false;
+        bool isModeWindow = false;
+        bool closing = false;
+
         public void Awake()
         {
             //popUpShownCfgPath = Path.Combine(
@@ -32,17 +39,24 @@ namespace ClickThroughFix
                 ClearInputLocks.focusFollowsclick = HighLogic.CurrentGame.Parameters.CustomParams<CTB>().focusFollowsclick;
                 curGame = HighLogic.CurrentGame;
             }
-            if (!HighLogic.CurrentGame.Parameters.CustomParams<CTB>().showPopup)
+            isModeWindow = forceShow;
+            if (!isModeWindow && !HighLogic.CurrentGame.Parameters.CustomParams<CTB>().showPopup)
+            {
+                closing = true;
                 Destroy(this);
+                return;
+            }
             Instance = this;
         }
 
         public void Start()
         {
+            if (closing)
+                return;
 
             visible = true;
             universalClickBlocking = HighLogic.CurrentGame.Parameters.CustomParams<CTB>().universalClickBlocking;
-            if (ClearInputLocks.modeWindow != null)
+            if (isModeWindow)
             {
                 visible = true;
                 focusFollowsClick = oldFocusFollowsClick = HighLogic.CurrentGame.Parameters.CustomParams<CTB>().focusFollowsclick;
@@ -154,7 +168,8 @@ namespace ClickThroughFix
             {
                 ConfigNode currentNode = ConfigNode.Load(GlobalDefaultFile);
                 bool ffb = false, ucb = false;
-                if (currentNode.TryGetValue("focusFollowsClick", ref ffb) &&
+                if (currentNode != null &&
+                    currentNode.TryGetValue("focusFollowsClick", ref ffb) &&
                     currentNode.TryGetValue("universalClickBlocking", ref ucb))
                 {
                     if (ffb == focusFollowsClick && ucb == universalClickBlocking)
@@ -168,46 +183,58 @@ namespace ClickThroughFix
             node.Save(GlobalDefaultFile);
         }
 
-        static internal bool GetGlobalDefault(ref bool b)
+        // Returns Global.cfg when the global default applies to game g, else null.
+        // A save with "Focus change is global" turned off keeps its own settings.
+        // The game is passed in, because HighLogic.CurrentGame is not (yet) the game being
+        // created or loaded when onGameStateCreated fires.
+        static ConfigNode LoadGlobalDefault(Game g)
         {
-            if (System.IO.File.Exists(GlobalDefaultFile))
-            {
-                if (HighLogic.CurrentGame == null || HighLogic.CurrentGame.Parameters.CustomParams<CTB>().global)
-                {
-                    ConfigNode node = ConfigNode.Load(GlobalDefaultFile);
-                    if (node.TryGetValue("focusFollowsClick", ref b))
-                    {
-                        return true;
-                    }
-                }
-                else
-                    return HighLogic.CurrentGame.Parameters.CustomParams<CTB>().focusFollowsclick;
-            }
-            return false;
+            if (g != null && !g.Parameters.CustomParams<CTB>().global)
+                return null;
+            if (!System.IO.File.Exists(GlobalDefaultFile))
+                return null;
+            ConfigNode node = ConfigNode.Load(GlobalDefaultFile);
+            if (node == null)
+                Debug.LogError("ClickThroughBlocker: Global.cfg could not be read: " + GlobalDefaultFile);
+            return node;
         }
 
-        static internal bool GetGlobalDefaultUniversal(ref bool b)
+        static internal bool GetGlobalDefault(Game g, ref bool b)
         {
-            if (System.IO.File.Exists(GlobalDefaultFile))
-            {
-                if (HighLogic.CurrentGame == null || HighLogic.CurrentGame.Parameters.CustomParams<CTB>().global)
-                {
-                    ConfigNode node = ConfigNode.Load(GlobalDefaultFile);
-                    if (node.TryGetValue("universalClickBlocking", ref b))
-                        return true;
-                }
-            }
-            return false;
+            ConfigNode node = LoadGlobalDefault(g);
+            return node != null && node.TryGetValue("focusFollowsClick", ref b);
         }
+
+        static internal bool GetGlobalDefaultUniversal(Game g, ref bool b)
+        {
+            ConfigNode node = LoadGlobalDefault(g);
+            return node != null && node.TryGetValue("universalClickBlocking", ref b);
+        }
+
         static internal void CreatePopUpFlagFile()
         {
             RemovePopUpFlagFile(); // remove first to avoid any overwriting
-            System.IO.File.WriteAllText(popUpShownCfgPath, "popupshown = true");
+            try
+            {
+                System.IO.File.WriteAllText(popUpShownCfgPath, "popupshown = true");
+            }
+            catch (Exception e)
+            {
+                Debug.LogError("ClickThroughBlocker: Could not write " + popUpShownCfgPath + ": " + e.Message);
+            }
         }
 
         static public void RemovePopUpFlagFile()
         {
-            System.IO.File.Delete(popUpShownCfgPath);
+            try
+            {
+                if (System.IO.File.Exists(popUpShownCfgPath))
+                    System.IO.File.Delete(popUpShownCfgPath);
+            }
+            catch (Exception e)
+            {
+                Debug.LogError("ClickThroughBlocker: Could not delete " + popUpShownCfgPath + ": " + e.Message);
+            }
         }
     }
 }
